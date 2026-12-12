@@ -3,6 +3,7 @@ import { db } from "@/lib/db";
 import { Logo } from "@/components/layout/logo";
 import { Badge } from "@/components/ui/badge";
 import { VotePanel } from "@/components/voting/vote-panel";
+import { CandidateCard } from "@/components/voting/candidate-card";
 import { CountdownTimer } from "@/components/voting/countdown-timer";
 import { ShareButtons } from "@/components/voting/share-buttons";
 import { VotingScene } from "@/components/three-scenes";
@@ -113,19 +114,13 @@ export default async function PublicVotePage({ params, searchParams }: { params:
 
             <div className="grid gap-3 sm:grid-cols-2">
               {event.candidates.map((c) => (
-                <div key={c.id} className="rounded-2xl border bg-card p-4">
-                  <div className="flex items-center gap-3">
-                    {c.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.photoUrl} alt="" className="size-12 rounded-full object-cover" />
-                    ) : <div className="grid size-12 place-items-center rounded-full bg-muted font-semibold">{c.name.slice(0, 1)}</div>}
-                    <div>
-                      <div className="font-medium">{c.name}</div>
-                      {c.tagline && <div className="text-xs text-muted-foreground">{c.tagline}</div>}
-                    </div>
-                  </div>
-                  {c.bio && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{c.bio}</p>}
-                </div>
+                <CandidateCard
+                  key={c.id}
+                  name={c.name}
+                  tagline={c.tagline}
+                  photoUrl={c.photoUrl}
+                  bio={c.bio}
+                />
               ))}
             </div>
           </>
