@@ -152,8 +152,8 @@ export function Hero() {
         </p>
       </ScrollReveal>
       <ScrollReveal delay={0.1}>
-        <h1 className="font-display mx-auto mt-6 max-w-3xl text-balance text-4xl font-semibold tracking-tight text-primary sm:text-6xl sm:leading-[1.05]">
-          Everything you need to manage. <span className="text-brand">All in one place.</span>
+        <h1 className="hero-heading-gradient font-display mx-auto mt-6 max-w-3xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl sm:leading-[1.05]">
+          Everything you need to manage. All in <span className="text-amber-500">one place.</span>
         </h1>
       </ScrollReveal>
       <ScrollReveal delay={0.2}>
