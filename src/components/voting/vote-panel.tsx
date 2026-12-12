@@ -131,12 +131,14 @@ export function VotePanel({
                           alt="" 
                           className="size-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
                           onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                          onTouchEnd={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
                         />
                       ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
                       {c.photoUrl && (
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                          onTouchEnd={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
                           className="absolute -bottom-1 -right-1 rounded-full bg-background p-1 shadow-sm hover:bg-muted"
                         >
                           <ZoomIn className="size-3" />
@@ -166,12 +168,14 @@ export function VotePanel({
                       alt="" 
                       className="size-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
                       onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                      onTouchEnd={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
                     />
                   ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
                   {c.photoUrl && (
                     <button
                       type="button"
                       onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                      onTouchEnd={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
                       className="absolute -bottom-1 -right-1 rounded-full bg-background p-1 shadow-sm hover:bg-muted"
                     >
                       <ZoomIn className="size-3" />
