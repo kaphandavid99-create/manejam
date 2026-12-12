@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Badge } from "@/components/ui/badge";
+import { ZoomIn } from "lucide-react";
+import { ImageModal } from "@/components/voting/image-modal";
 import { submitFreeVote, startVotePayment, checkVotePayment } from "@/app/vote/[slug]/actions";
 import { formatMoney } from "@/lib/utilities/format";
 
@@ -33,6 +35,7 @@ export function VotePanel({
   const [paymentMsg, setPaymentMsg] = useState("");
   const [pending, start] = useTransition();
   const [polling, setPolling] = useState(false);
+  const [modalImage, setModalImage] = useState<{ url: string; name: string } | null>(null);
 
   const qty = Math.max(minVotes, Math.floor(Number(quantity) || minVotes));
   const total = pricePerVote != null ? qty * pricePerVote : 0;
@@ -120,10 +123,21 @@ export function VotePanel({
                 {list.map((c) => (
                   <button key={c.id} type="button" onClick={() => setSelected(c.id)}
                     className={`flex items-center gap-3 rounded-xl border p-3 text-left transition-colors ${selected === c.id ? "border-brand bg-brand/5 ring-1 ring-brand" : "hover:bg-muted/50"}`}>
-                    {c.photoUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={c.photoUrl} alt="" className="size-11 rounded-full object-cover" />
-                    ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
+                    <div className="relative">
+                      {c.photoUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img src={c.photoUrl} alt="" className="size-11 rounded-full object-cover" />
+                      ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
+                      {c.photoUrl && (
+                        <button
+                          type="button"
+                          onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                          className="absolute -bottom-1 -right-1 rounded-full bg-background p-1 shadow-sm hover:bg-muted"
+                        >
+                          <ZoomIn className="size-3" />
+                        </button>
+                      )}
+                    </div>
                     <div className="min-w-0">
                       <div className="truncate text-sm font-medium">{c.name}</div>
                       {c.tagline && <div className="truncate text-xs text-muted-foreground">{c.tagline}</div>}
@@ -139,7 +153,21 @@ export function VotePanel({
             {candidates.map((c) => (
               <button key={c.id} type="button" onClick={() => setSelected(c.id)}
                 className={`flex items-center gap-3 rounded-xl border p-3 text-left ${selected === c.id ? "border-brand bg-brand/5" : "hover:bg-muted/50"}`}>
-                <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>
+                <div className="relative">
+                  {c.photoUrl ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img src={c.photoUrl} alt="" className="size-11 rounded-full object-cover" />
+                  ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
+                  {c.photoUrl && (
+                    <button
+                      type="button"
+                      onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                      className="absolute -bottom-1 -right-1 rounded-full bg-background p-1 shadow-sm hover:bg-muted"
+                    >
+                      <ZoomIn className="size-3" />
+                    </button>
+                  )}
+                </div>
                 <div className="min-w-0"><div className="truncate text-sm font-medium">{c.name}</div></div>
               </button>
             ))}
@@ -185,6 +213,13 @@ export function VotePanel({
         {pending ? "Processing…" : polling ? "Waiting for payment…" : mode === "FREE" ? "Vote now" : `Pay ${formatMoney(total, currency)} & vote`}
       </Button>
       <p className="text-center text-xs text-muted-foreground">One vote per participant{maxVotesPerVoter > 1 ? ` (up to ${maxVotesPerVoter})` : ""}. Votes are final once submitted.</p>
+      
+      <ImageModal
+        imageUrl={modalImage?.url ?? null}
+        name={modalImage?.name ?? ""}
+        isOpen={modalImage !== null}
+        onClose={() => setModalImage(null)}
+      />
     </div>
   );
 }

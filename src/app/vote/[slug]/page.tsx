@@ -3,6 +3,8 @@ import { db } from "@/lib/db";
 import { Logo } from "@/components/layout/logo";
 import { Badge } from "@/components/ui/badge";
 import { VotePanel } from "@/components/voting/vote-panel";
+import { CountdownTimer } from "@/components/voting/countdown-timer";
+import { ShareButtons } from "@/components/voting/share-buttons";
 import { VotingScene } from "@/components/three-scenes";
 import { getEventResults } from "@/lib/services/voting-votes";
 import { eventAcceptsVotes, resultsArePublic } from "@/lib/services/voting";
@@ -27,6 +29,11 @@ export default async function PublicVotePage({ params, searchParams }: { params:
         where: { isActive: true },
         orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
         select: { id: true, name: true, tagline: true, photoUrl: true, bio: true, categoryId: true, category: { select: { id: true, name: true } } },
+      },
+      voters: {
+        orderBy: { createdAt: "desc" },
+        take: 20,
+        select: { id: true, email: true, phone: true, createdAt: true },
       },
     },
   });
@@ -71,11 +78,12 @@ export default async function PublicVotePage({ params, searchParams }: { params:
             Organized by <strong className="text-foreground">{event.organization.name}</strong>
           </div>
           {event.description && <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{event.description}</p>}
-          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
             {event.votingOpensAt && <span>Opens {event.votingOpensAt.toLocaleString()}</span>}
             {event.votingClosesAt && <span>Closes {event.votingClosesAt.toLocaleString()}</span>}
             {isPaid && event.pricePerVote && <span>{formatMoney(event.pricePerVote, event.currency)} per vote</span>}
           </div>
+          {event.votingClosesAt && accepting && <CountdownTimer closesAt={event.votingClosesAt.toISOString()} />}
         </div>
 
         {event.candidates.length === 0 ? (
@@ -126,16 +134,55 @@ export default async function PublicVotePage({ params, searchParams }: { params:
         {showResults && results.length > 0 && (
           <section className="space-y-3 rounded-2xl border bg-card p-5">
             <h2 className="font-semibold">Results</h2>
-            <ul className="space-y-2">
-              {results.map((r) => (
-                <li key={r.id} className="flex items-center justify-between text-sm">
-                  <span>{r.name}{r.category?.name ? <span className="ml-2 text-xs text-muted-foreground">({r.category.name})</span> : null}</span>
-                  <span className="font-semibold">{r.totalVotes} <span className="text-xs font-normal text-muted-foreground">({totalVotes ? Math.round((r.totalVotes / totalVotes) * 100) : 0}%)</span></span>
-                </li>
-              ))}
+            <ul className="space-y-3">
+              {results.map((r) => {
+                const percentage = totalVotes ? Math.round((r.totalVotes / totalVotes) * 100) : 0;
+                return (
+                  <li key={r.id} className="space-y-1">
+                    <div className="flex items-center justify-between text-sm">
+                      <span>{r.name}{r.category?.name ? <span className="ml-2 text-xs text-muted-foreground">({r.category.name})</span> : null}</span>
+                      <span className="font-semibold">{r.totalVotes} <span className="text-xs font-normal text-muted-foreground">({percentage}%)</span></span>
+                    </div>
+                    <div className="h-2 w-full rounded-full bg-muted overflow-hidden">
+                      <div 
+                        className="h-full bg-primary transition-all duration-500 ease-out"
+                        style={{ width: `${percentage}%` }}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         )}
+
+        {event.voters.length > 0 && (
+          <section className="space-y-3 rounded-2xl border bg-card p-5">
+            <h2 className="font-semibold">Recent Voters</h2>
+            <div className="space-y-2">
+              {event.voters.map((voter) => (
+                <div key={voter.id} className="flex items-center gap-3 text-sm">
+                  <div className="grid size-8 place-items-center rounded-full bg-muted text-xs font-semibold">
+                    {voter.email ? voter.email[0].toUpperCase() : voter.phone ? voter.phone.slice(-1) : "?"}
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="truncate font-medium">
+                      {voter.email ? voter.email.split("@")[0] : voter.phone ? `***${voter.phone.slice(-4)}` : "Anonymous"}
+                    </div>
+                    <div className="text-xs text-muted-foreground">
+                      Voted {new Date(voter.createdAt).toLocaleString()}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+            {event.voters.length >= 20 && (
+              <p className="text-xs text-muted-foreground text-center">Showing last 20 voters</p>
+            )}
+          </section>
+        )}
+
+        <ShareButtons eventTitle={event.title} eventSlug={event.slug} />
 
         {event.rules && (
           <section className="rounded-2xl border bg-card p-5">
