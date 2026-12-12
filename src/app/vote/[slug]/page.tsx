@@ -1,0 +1,149 @@
+import { notFound } from "next/navigation";
+import { db } from "@/lib/db";
+import { Logo } from "@/components/layout/logo";
+import { Badge } from "@/components/ui/badge";
+import { VotePanel } from "@/components/voting/vote-panel";
+import { VotingScene } from "@/components/three-scenes";
+import { getEventResults } from "@/lib/services/voting-votes";
+import { eventAcceptsVotes, resultsArePublic } from "@/lib/services/voting";
+import { formatMoney } from "@/lib/utilities/format";
+
+export const metadata = { title: "Vote" };
+
+type Params = { slug: string };
+type Search = { invite?: string };
+
+export default async function PublicVotePage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
+  const { slug } = await params;
+  const sp = await searchParams;
+  const now = new Date();
+
+  const event = await db.votingEvent.findUnique({
+    where: { slug },
+    include: {
+      organization: { select: { name: true, logoUrl: true, status: true } },
+      categories: { orderBy: { sortOrder: "asc" }, select: { id: true, name: true } },
+      candidates: {
+        where: { isActive: true },
+        orderBy: [{ sortOrder: "asc" }, { createdAt: "asc" }],
+        select: { id: true, name: true, tagline: true, photoUrl: true, bio: true, categoryId: true, category: { select: { id: true, name: true } } },
+      },
+    },
+  });
+  if (!event || event.deletedAt || event.status === "SUSPENDED" || event.status === "DRAFT" || event.status === "ARCHIVED") notFound();
+  if (event.organization.status === "SUSPENDED") notFound();
+
+  const accepting = eventAcceptsVotes(event, now);
+  const showResults = resultsArePublic(event, now);
+  const verification = (event.verification ?? {}) as { requireEmail?: boolean; requirePhone?: boolean };
+  const results = showResults ? await getEventResults(event.id) : [];
+  const totalVotes = results.reduce((s, r) => s + r.totalVotes, 0);
+  const isPaid = event.mode === "PAID";
+
+  return (
+    <div className="min-h-screen bg-muted/30">
+      <header className="border-b bg-background">
+        <div className="mx-auto flex h-14 max-w-3xl items-center px-4">
+          <Logo />
+        </div>
+      </header>
+
+      <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
+        {event.coverImageUrl ? (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img src={event.coverImageUrl} alt="" className="h-48 w-full rounded-2xl object-cover sm:h-64" />
+        ) : (
+          <VotingScene className="h-44 w-full overflow-hidden rounded-2xl border bg-gradient-to-b from-accent/50 to-transparent sm:h-56" />
+        )}
+
+        <div className="space-y-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge variant="outline">{event.eventCategory.toLowerCase()}</Badge>
+            <Badge variant={accepting ? "default" : "secondary"}>{accepting ? "Voting open" : event.status === "PAUSED" ? "Paused" : "Closed"}</Badge>
+            {isPaid && <Badge variant="secondary">Paid voting</Badge>}
+          </div>
+          <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{event.title}</h1>
+          <div className="flex items-center gap-2 text-sm text-muted-foreground">
+            {event.organization.logoUrl && (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={event.organization.logoUrl} alt="" className="size-6 rounded-full object-cover" />
+            )}
+            Organized by <strong className="text-foreground">{event.organization.name}</strong>
+          </div>
+          {event.description && <p className="whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{event.description}</p>}
+          <div className="flex flex-wrap gap-4 text-xs text-muted-foreground">
+            {event.votingOpensAt && <span>Opens {event.votingOpensAt.toLocaleString()}</span>}
+            {event.votingClosesAt && <span>Closes {event.votingClosesAt.toLocaleString()}</span>}
+            {isPaid && event.pricePerVote && <span>{formatMoney(event.pricePerVote, event.currency)} per vote</span>}
+          </div>
+        </div>
+
+        {event.candidates.length === 0 ? (
+          <p className="rounded-2xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">Candidates have not been announced yet.</p>
+        ) : (
+          <>
+            <VotePanel
+              eventSlug={event.slug}
+              mode={event.mode}
+              pricePerVote={event.pricePerVote ? Number(event.pricePerVote) : null}
+              currency={event.currency}
+              minVotes={event.minVotes}
+              maxVotes={event.maxVotes}
+              maxVotesPerVoter={event.maxVotesPerVoter}
+              requireEmail={Boolean(verification.requireEmail)}
+              requirePhone={Boolean(verification.requirePhone)}
+              access={event.access}
+              inviteToken={sp.invite ?? null}
+              accepting={accepting}
+              closesAt={event.votingClosesAt?.toISOString() ?? null}
+              candidates={event.candidates.map((c) => ({
+                id: c.id, name: c.name, tagline: c.tagline, photoUrl: c.photoUrl, bio: c.bio,
+                categoryId: c.categoryId, categoryName: c.category?.name ?? null,
+              }))}
+              categories={event.categories}
+            />
+
+            <div className="grid gap-3 sm:grid-cols-2">
+              {event.candidates.map((c) => (
+                <div key={c.id} className="rounded-2xl border bg-card p-4">
+                  <div className="flex items-center gap-3">
+                    {c.photoUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={c.photoUrl} alt="" className="size-12 rounded-full object-cover" />
+                    ) : <div className="grid size-12 place-items-center rounded-full bg-muted font-semibold">{c.name.slice(0, 1)}</div>}
+                    <div>
+                      <div className="font-medium">{c.name}</div>
+                      {c.tagline && <div className="text-xs text-muted-foreground">{c.tagline}</div>}
+                    </div>
+                  </div>
+                  {c.bio && <p className="mt-2 line-clamp-3 text-sm text-muted-foreground">{c.bio}</p>}
+                </div>
+              ))}
+            </div>
+          </>
+        )}
+
+        {showResults && results.length > 0 && (
+          <section className="space-y-3 rounded-2xl border bg-card p-5">
+            <h2 className="font-semibold">Results</h2>
+            <ul className="space-y-2">
+              {results.map((r) => (
+                <li key={r.id} className="flex items-center justify-between text-sm">
+                  <span>{r.name}{r.category?.name ? <span className="ml-2 text-xs text-muted-foreground">({r.category.name})</span> : null}</span>
+                  <span className="font-semibold">{r.totalVotes} <span className="text-xs font-normal text-muted-foreground">({totalVotes ? Math.round((r.totalVotes / totalVotes) * 100) : 0}%)</span></span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {event.rules && (
+          <section className="rounded-2xl border bg-card p-5">
+            <h2 className="mb-2 font-semibold">Rules & terms</h2>
+            <p className="whitespace-pre-wrap text-sm text-muted-foreground">{event.rules}</p>
+          </section>
+        )}
+      </main>
+    </div>
+  );
+}
