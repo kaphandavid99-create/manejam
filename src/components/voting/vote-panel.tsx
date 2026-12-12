@@ -126,7 +126,12 @@ export function VotePanel({
                     <div className="relative">
                       {c.photoUrl ? (
                         // eslint-disable-next-line @next/next/no-img-element
-                        <img src={c.photoUrl} alt="" className="size-11 rounded-full object-cover" />
+                        <img 
+                          src={c.photoUrl} 
+                          alt="" 
+                          className="size-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                          onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                        />
                       ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
                       {c.photoUrl && (
                         <button
@@ -156,7 +161,12 @@ export function VotePanel({
                 <div className="relative">
                   {c.photoUrl ? (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={c.photoUrl} alt="" className="size-11 rounded-full object-cover" />
+                    <img 
+                      src={c.photoUrl} 
+                      alt="" 
+                      className="size-11 rounded-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                      onClick={(e) => { e.stopPropagation(); setModalImage({ url: c.photoUrl!, name: c.name }); }}
+                    />
                   ) : <div className="grid size-11 place-items-center rounded-full bg-muted text-sm font-semibold">{c.name.slice(0, 1)}</div>}
                   {c.photoUrl && (
                     <button
