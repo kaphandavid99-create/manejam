@@ -112,14 +112,23 @@ export async function initiateVotePayment(input: InitiateVoteInput) {
     throw new UserError("Could not create the payment. Try again.");
   });
 
-  const base = process.env.NEXT_PUBLIC_APP_URL;
+  const base = (process.env.NEXT_PUBLIC_APP_URL ?? "").replace(/\/$/, "");
+  const https = base.startsWith("https://") ? base : null;
+  const webhookPath = provider.id === "MTN_MOMO" ? "mtn-momo" : provider.id === "QUATAPAY" ? "quatapay" : null;
+  const hosted = provider.id === "QUATAPAY" && https;
   let res;
   try {
     res = await provider.initiate({
       amount: payment.amount.toDecimalPlaces(0).toString(), currency: payment.currency, reference: payment.reference,
       description: `${qty} vote(s) for ${candidate.name} - ${event.title}`.slice(0, 160),
       payerPhone: input.payerPhone,
-      callbackUrl: base && provider.id === "MTN_MOMO" && base.startsWith("https://") ? `${base}/api/webhooks/payments/mtn-momo` : undefined,
+      callbackUrl: https && webhookPath ? `${https}/api/webhooks/payments/${webhookPath}` : undefined,
+      ...(hosted ? {
+        returnUrl: `${https}/vote/${event.slug}?payment=${payment.reference}`,
+        cancelUrl: `${https}/vote/${event.slug}?payment=${payment.reference}&failed=1`,
+        failureUrl: `${https}/vote/${event.slug}?payment=${payment.reference}&failed=1`,
+        expiresInMinutes: 30,
+      } : {}),
     });
   } catch (err) {
     await db.votingPayment.update({ where: { id: payment.id }, data: { status: "FAILED", failureReason: "initiate_failed" } });
@@ -130,7 +139,7 @@ export async function initiateVotePayment(input: InitiateVoteInput) {
     organizationId: event.organizationId, action: "voting.payment_started", entity: "VotingPayment", entityId: payment.id,
     metadata: { event: event.slug, candidate: candidate.id, quantity: qty, provider: provider.id, ip: input.clientIp ?? null },
   });
-  return { paymentId: payment.id, reference: payment.reference, providerRef: res.providerRef, message: res.message };
+  return { paymentId: payment.id, reference: payment.reference, providerRef: res.providerRef, message: res.message, checkoutUrl: res.checkoutUrl };
 }
 
 /**
@@ -140,8 +149,9 @@ export async function initiateVotePayment(input: InitiateVoteInput) {
  */
 export async function settleVotingPayment(paymentId: string, source: string) {
   const outcome = await db.$transaction(async (tx) => {
+    // EXPIRED is allowed: providers like QuataPay can confirm a payment after our local expiry.
     const claimed = await tx.votingPayment.updateMany({
-      where: { id: paymentId, status: "PENDING" },
+      where: { id: paymentId, status: { in: ["PENDING", "EXPIRED"] } },
       data: { status: "SUCCEEDED", paidAt: new Date() },
     });
     if (claimed.count === 0) {
@@ -200,14 +210,18 @@ export async function refreshVotingPayment(paymentId: string): Promise<{ status:
   const p = await db.votingPayment.findUnique({ where: { id: paymentId } });
   if (!p) throw new UserError("Payment not found.");
   if (p.status === "SUCCEEDED") return { status: "SUCCEEDED" };
-  if (p.status !== "PENDING") return { status: p.status };
-  if (p.expiresAt && p.expiresAt.getTime() < Date.now()) {
-    await db.votingPayment.updateMany({ where: { id: p.id, status: "PENDING" }, data: { status: "EXPIRED" } });
-    return { status: "EXPIRED" };
-  }
-  const provider = getProvider(p.provider);
-  if (!provider || !p.providerRef) return { status: "PENDING" };
+  if (p.status === "FAILED" || p.status === "REFUNDED") return { status: p.status };
 
+  const provider = getProvider(p.provider);
+  if (!provider || !p.providerRef) {
+    if (p.status === "PENDING" && p.expiresAt && p.expiresAt.getTime() < Date.now()) {
+      await db.votingPayment.updateMany({ where: { id: p.id, status: "PENDING" }, data: { status: "EXPIRED" } });
+      return { status: "EXPIRED" };
+    }
+    return { status: p.status };
+  }
+
+  // EXPIRED payments are still verified: the provider may have confirmed a late payment.
   const res = await provider.verify(p.providerRef);
   if (res.status === "SUCCEEDED") {
     const r = await settleVotingPayment(p.id, `provider:${provider.id}`);
@@ -215,10 +229,14 @@ export async function refreshVotingPayment(paymentId: string): Promise<{ status:
   }
   if (res.status === "FAILED") {
     await db.votingPayment.updateMany({
-      where: { id: p.id, status: "PENDING" },
+      where: { id: p.id, status: { in: ["PENDING", "EXPIRED"] } },
       data: { status: "FAILED", failureReason: res.reason ?? "provider_failed" },
     });
     return { status: "FAILED", reason: res.reason };
+  }
+  if (p.status === "EXPIRED" || (p.expiresAt && p.expiresAt.getTime() < Date.now())) {
+    await db.votingPayment.updateMany({ where: { id: p.id, status: "PENDING" }, data: { status: "EXPIRED" } });
+    return { status: "EXPIRED" };
   }
   return { status: "PENDING" };
 }

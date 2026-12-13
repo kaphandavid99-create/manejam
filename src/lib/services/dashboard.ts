@@ -370,7 +370,7 @@ export async function getBusinessStats(organizationId: string) {
   const methodTotal = paymentMethods.reduce((n, m) => n + Number(m._sum.amount), 0);
 
   const METHOD_LABELS: Record<string, string> = {
-    CASH: "Cash", BANK_TRANSFER: "Bank transfer", MTN_MOMO: "MTN MoMo",
+    CASH: "Cash", BANK_TRANSFER: "Bank transfer", MTN_MOMO: "MTN MoMo", QUATAPAY: "QuataPay",
     ORANGE_MONEY: "Orange Money", CARD: "Card", CREDIT: "Credit", OTHER: "Other",
   };
 

@@ -12,7 +12,7 @@ import { PaymentMethodDonut, SalesTrendChart } from "@/components/dashboard/busi
 export const metadata = { title: "Finance" };
 const ZERO = new Prisma.Decimal(0);
 const METHOD_LABEL: Record<string, string> = {
-  CASH: "Cash", BANK_TRANSFER: "Bank transfer", MTN_MOMO: "MTN MoMo",
+  CASH: "Cash", BANK_TRANSFER: "Bank transfer", MTN_MOMO: "MTN MoMo", QUATAPAY: "QuataPay",
   ORANGE_MONEY: "Orange Money", CARD: "Card", CREDIT: "Credit", OTHER: "Other",
 };
 

@@ -66,6 +66,7 @@ enum PaymentMethod {
   CASH
   BANK_TRANSFER
   MTN_MOMO
+  QUATAPAY
   ORANGE_MONEY
   CARD
   CREDIT

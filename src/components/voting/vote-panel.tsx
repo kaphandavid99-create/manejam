@@ -13,28 +13,32 @@ import { formatMoney } from "@/lib/utilities/format";
 
 type Candidate = { id: string; name: string; tagline: string | null; photoUrl: string | null; bio: string | null; categoryId: string | null; categoryName: string | null };
 type Category = { id: string; name: string };
+type Provider = { id: string; label: string; configured: boolean };
 
 const inputCls = "h-11 rounded-lg border bg-transparent px-3 text-sm";
 
 export function VotePanel({
   eventSlug, mode, pricePerVote, currency, minVotes, maxVotes, maxVotesPerVoter,
   requireEmail, requirePhone, access, inviteToken, accepting, closesAt, candidates, categories,
+  providers, resumePaymentId, paymentFailed,
 }: {
   eventSlug: string; mode: "FREE" | "PAID"; pricePerVote: number | null; currency: string;
   minVotes: number; maxVotes: number | null; maxVotesPerVoter: number;
   requireEmail: boolean; requirePhone: boolean; access: "PUBLIC" | "INVITE_ONLY";
   inviteToken: string | null; accepting: boolean; closesAt: string | null;
   candidates: Candidate[]; categories: Category[];
+  providers: Provider[]; resumePaymentId?: string | null; paymentFailed?: boolean;
 }) {
+  const configured = providers.filter((p) => p.configured);
   const [selected, setSelected] = useState<string | null>(null);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [quantity, setQuantity] = useState(String(minVotes));
-  const [method, setMethod] = useState<"MTN_MOMO" | "ORANGE_MONEY" | "CARD" | "BANK_TRANSFER">("MTN_MOMO");
+  const [method, setMethod] = useState(configured[0]?.id ?? "QUATAPAY");
   const [done, setDone] = useState<null | "free" | "paid">(null);
   const [paymentMsg, setPaymentMsg] = useState("");
   const [pending, start] = useTransition();
-  const [polling, setPolling] = useState(false);
+  const [polling, setPolling] = useState(Boolean(resumePaymentId));
   const [modalImage, setModalImage] = useState<{ url: string; name: string } | null>(null);
 
   const qty = Math.max(minVotes, Math.floor(Number(quantity) || minVotes));
@@ -48,7 +52,7 @@ export function VotePanel({
     return map;
   }, [candidates]);
 
-  const [paymentId, setPaymentId] = useState<string | null>(null);
+  const [paymentId, setPaymentId] = useState<string | null>(resumePaymentId ?? null);
 
   useEffect(() => {
     if (!paymentId) return;
@@ -81,6 +85,10 @@ export function VotePanel({
       if (!r.ok) { toast.error(r.error); return; }
       setPaymentId(r.paymentId);
       setPaymentMsg(r.message);
+      if (r.checkoutUrl) {
+        window.location.assign(r.checkoutUrl);
+        return;
+      }
       setPolling(true);
       toast.info(r.message || "Check your phone to approve the payment.");
     });
@@ -205,11 +213,8 @@ export function VotePanel({
           </div>
           <div className="space-y-1">
             <Label>Payment method</Label>
-            <select className={`${inputCls} w-full`} value={method} onChange={(e) => setMethod(e.target.value as typeof method)}>
-              <option value="MTN_MOMO">MTN Mobile Money</option>
-              <option value="ORANGE_MONEY">Orange Money</option>
-              <option value="CARD">Card</option>
-              <option value="BANK_TRANSFER">Bank transfer</option>
+            <select className={`${inputCls} w-full`} value={method} onChange={(e) => setMethod(e.target.value)}>
+              {configured.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </div>
           <div className="space-y-1">
@@ -220,7 +225,8 @@ export function VotePanel({
         </div>
       )}
 
-      {paymentMsg && polling && <p className="rounded-lg bg-blue-500/10 px-3 py-2 text-sm text-blue-700 dark:text-blue-400">{paymentMsg} Waiting for confirmation…</p>}
+      {paymentFailed && <p className="rounded-lg bg-amber-500/10 px-3 py-2 text-sm text-amber-700 dark:text-amber-400">The payment was not completed. You can try again below.</p>}
+      {polling && <p className="rounded-lg bg-blue-500/10 px-3 py-2 text-sm text-blue-700 dark:text-blue-400">{paymentMsg || "Checking your payment…"} Waiting for confirmation…</p>}
 
       <Button className="h-12 w-full text-base" disabled={!selected || pending || polling || (access === "INVITE_ONLY" && !inviteToken)}
         onClick={mode === "FREE" ? submitFree : submitPaid}>

@@ -41,6 +41,10 @@ export function CheckoutPanel({ plans, providers }: { plans: Plan[]; providers: 
       <Button disabled={pending || !planCode || !provider?.configured}
         onClick={() => run(async () => {
           const r = await startCheckout({ planCode, period, method, phone });
+          if (r.ok && r.checkoutUrl) {
+            window.location.assign(r.checkoutUrl);
+            return r;
+          }
           if (r.ok) toast.info(r.message, { duration: 15000 });
           return r;
         }, "Checkout started")}>

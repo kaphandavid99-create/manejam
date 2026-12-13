@@ -8,12 +8,18 @@ export type InitiateInput = {
   description: string;
   payerPhone?: string;
   callbackUrl?: string;
+  /** Hosted-checkout providers: where to send the customer's browser afterwards. */
+  returnUrl?: string;
+  cancelUrl?: string;
+  failureUrl?: string;
+  /** Hosted-checkout providers: how long the payment intent stays open. */
+  expiresInMinutes?: number;
 };
 
-export type InitiateResult = { providerRef: string; status: PaymentOutcome; message: string };
+export type InitiateResult = { providerRef: string; status: PaymentOutcome; message: string; checkoutUrl?: string };
 export type VerifyResult = { status: PaymentOutcome; reason?: string };
 
-export type ProviderId = "MTN_MOMO" | "ORANGE_MONEY" | "CARD" | "BANK_TRANSFER";
+export type ProviderId = "MTN_MOMO" | "QUATAPAY" | "ORANGE_MONEY" | "CARD" | "BANK_TRANSFER";
 
 export interface PaymentProvider {
   id: ProviderId;

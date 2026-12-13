@@ -92,6 +92,7 @@ const METHOD_LABELS: Record<string, string> = {
   CASH: "Cash",
   BANK_TRANSFER: "Bank transfer",
   MTN_MOMO: "MTN MoMo",
+  QUATAPAY: "QuataPay",
   ORANGE_MONEY: "Orange Money",
   CARD: "Card",
   CREDIT: "Credit",

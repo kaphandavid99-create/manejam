@@ -81,7 +81,7 @@ export const paidVoteSchema = z.object({
   quantity: z.coerce.number().int().min(1).max(100000),
   payerPhone: z.string().trim().min(8, "Enter the mobile money number").max(30),
   payerEmail: z.string().trim().email("Enter a valid email").max(200).optional().or(z.literal("")),
-  method: z.enum(["MTN_MOMO", "ORANGE_MONEY", "CARD", "BANK_TRANSFER"]),
+  method: z.enum(["MTN_MOMO", "QUATAPAY", "ORANGE_MONEY", "CARD", "BANK_TRANSFER"]),
   invitationToken: z.string().trim().max(200).optional().or(z.literal("")),
 });
 

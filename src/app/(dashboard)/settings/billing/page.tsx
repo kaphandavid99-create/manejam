@@ -2,13 +2,16 @@ import { requireTenant } from "@/lib/auth/session";
 import { db } from "@/lib/db";
 import { Badge } from "@/components/ui/badge";
 import { CheckInvoiceButton, CheckoutPanel } from "@/components/settings/checkout-panel";
+import { CheckoutReturn } from "@/components/settings/checkout-return";
 import { listProviders } from "@/lib/payments";
 import { daysUntil, formatDate, formatMoney } from "@/lib/utilities/format";
 
 export const metadata = { title: "Billing" };
 
-export default async function BillingPage() {
+export default async function BillingPage({ searchParams }: { searchParams: Promise<{ checkout?: string; failed?: string }> }) {
   const { organization, organizationId } = await requireTenant("billing:manage");
+  const sp = await searchParams;
+  const checkoutInvoiceId = typeof sp.checkout === "string" && sp.checkout.length <= 60 ? sp.checkout : null;
   const [sub, plans, invoices, members] = await Promise.all([
     db.subscription.findUnique({ where: { organizationId }, include: { plan: true } }),
     db.subscriptionPlan.findMany({ where: { isActive: true }, orderBy: { sortOrder: "asc" } }),
@@ -19,6 +22,7 @@ export default async function BillingPage() {
 
   return (
     <div className="space-y-8">
+      {checkoutInvoiceId && <CheckoutReturn invoiceId={checkoutInvoiceId} failed={sp.failed === "1"} />}
       <section className="rounded-xl border bg-card p-6">
         <div className="flex items-center gap-3">
           <h2 className="text-lg font-semibold">{sub?.plan.name ?? "No plan"}</h2>

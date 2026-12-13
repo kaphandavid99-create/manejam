@@ -2,9 +2,10 @@ import { bankTransfer } from "@/lib/payments/providers/bank-transfer";
 import { card } from "@/lib/payments/providers/card";
 import { mtnMomo } from "@/lib/payments/providers/mtn-momo";
 import { orangeMoney } from "@/lib/payments/providers/orange-money";
+import { quatapay } from "@/lib/payments/providers/quatapay";
 import type { PaymentProvider, ProviderId } from "@/lib/payments/types";
 
-const PROVIDERS: PaymentProvider[] = [mtnMomo, orangeMoney, card, bankTransfer];
+const PROVIDERS: PaymentProvider[] = [quatapay, mtnMomo, orangeMoney, card, bankTransfer];
 
 export function getProvider(id: string): PaymentProvider | undefined {
   return PROVIDERS.find((p) => p.id === id);

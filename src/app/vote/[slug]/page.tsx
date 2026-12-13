@@ -9,12 +9,13 @@ import { ShareButtons } from "@/components/voting/share-buttons";
 import { VotingScene } from "@/components/three-scenes";
 import { getEventResults } from "@/lib/services/voting-votes";
 import { eventAcceptsVotes, resultsArePublic } from "@/lib/services/voting";
+import { listProviders } from "@/lib/payments";
 import { formatMoney } from "@/lib/utilities/format";
 
 export const metadata = { title: "Vote" };
 
 type Params = { slug: string };
-type Search = { invite?: string };
+type Search = { invite?: string; payment?: string; failed?: string };
 
 export default async function PublicVotePage({ params, searchParams }: { params: Promise<Params>; searchParams: Promise<Search> }) {
   const { slug } = await params;
@@ -47,6 +48,14 @@ export default async function PublicVotePage({ params, searchParams }: { params:
   const results = showResults ? await getEventResults(event.id) : [];
   const totalVotes = results.reduce((s, r) => s + r.totalVotes, 0);
   const isPaid = event.mode === "PAID";
+
+  // Returning from a hosted checkout (?payment=<reference>): resume status polling.
+  const paymentRef = typeof sp.payment === "string" && sp.payment.length <= 40 ? sp.payment : null;
+  const priorPayment = paymentRef
+    ? await db.votingPayment.findFirst({ where: { reference: paymentRef, eventId: event.id }, select: { id: true, status: true } })
+    : null;
+  const resumable = priorPayment && ["PENDING", "EXPIRED", "SUCCEEDED"].includes(priorPayment.status) ? priorPayment.id : null;
+  const paymentFailed = sp.failed === "1" || priorPayment?.status === "FAILED";
 
   return (
     <div className="min-h-screen bg-muted/30">
@@ -110,6 +119,9 @@ export default async function PublicVotePage({ params, searchParams }: { params:
                 categoryId: c.categoryId, categoryName: c.category?.name ?? null,
               }))}
               categories={event.categories}
+              providers={listProviders()}
+              resumePaymentId={resumable}
+              paymentFailed={paymentFailed}
             />
 
             <div className="grid gap-3 sm:grid-cols-2">

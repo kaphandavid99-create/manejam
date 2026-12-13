@@ -32,7 +32,7 @@ export async function submitFreeVote(input: unknown): Promise<ActionResult> {
 }
 
 /** Public action: start a paid vote purchase. Returns provider message; never credits votes. */
-export async function startVotePayment(input: unknown): Promise<ActionResult<{ paymentId: string; message: string }>> {
+export async function startVotePayment(input: unknown): Promise<ActionResult<{ paymentId: string; message: string; checkoutUrl?: string }>> {
   try {
     const p = paidVoteSchema.safeParse(input);
     if (!p.success) return { ok: false, error: firstIssue(p.error) };
@@ -43,7 +43,7 @@ export async function startVotePayment(input: unknown): Promise<ActionResult<{ p
       method: d.method, payerPhone: d.payerPhone, payerEmail: d.payerEmail || undefined,
       userId: user?.id ?? null, clientIp: await clientIp(),
     });
-    return { ok: true, paymentId: res.paymentId, message: res.message };
+    return { ok: true, paymentId: res.paymentId, message: res.message, checkoutUrl: res.checkoutUrl };
   } catch (err) {
     return fail(err);
   }
